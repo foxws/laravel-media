@@ -48,6 +48,20 @@ it('starts at zero when the edit begins before the first presented sample', func
     expect($keyframes)->toBe([0.0, 0.133467]);
 });
 
+it('reads the most samples it allows within the memory limit', function () {
+    // A ctts entry for every sample, as B-frames give: presented one frame later, then on time.
+    $samples = Mp4KeyframeReader::MAX_SAMPLES;
+    $file = mp4File(samples: $samples, sync: [1, $samples - 1], offsets: str_repeat(pack('NNNN', 1, 1001, 1, 0), intdiv($samples, 2)));
+
+    memory_reset_peak_usage();
+    $before = memory_get_usage();
+
+    $keyframes = readMp4Keyframes($file);
+
+    expect($keyframes)->toBe([0.033367, round(($samples - 2) * 1001 / 30000 + 0.033367, 6)])
+        ->and(memory_get_peak_usage() - $before)->toBeLessThan(128 * 1024 * 1024);
+});
+
 it('leaves files to ffprobe that it cannot read exactly like ffprobe', function (string $contents) {
     expect(readMp4Keyframes($contents))->toBeNull();
 })->with([

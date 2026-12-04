@@ -413,21 +413,23 @@ function av1KeyFrameHeader(bool $small = false): array
 
 /**
  * A minimal MP4 file with a video track whose sample tables hold the samples, in the 30000
- * timescale, without media data. Offsets are the composition offset of each sample, and edits
- * the (media time, rate) of each edit list entry.
+ * timescale, without media data. Offsets are the composition offset of each sample, or the
+ * packed (count, offset) entries of the ctts table for tables too large to build from an array,
+ * and edits the (media time, rate) of each edit list entry.
  *
  * @param  list<int>  $sync  1-based numbers of the sync samples, or null for no sync sample table
- * @param  list<int>|null  $offsets
+ * @param  list<int>|string|null  $offsets
  * @param  list<array{0: int, 1: int}>|null  $edits
  */
-function mp4File(int $samples = 10, int $delta = 1001, ?array $sync = [1], ?array $offsets = null, ?array $edits = null, int $videoTracks = 1, bool $fragmented = false, bool $moovFirst = true, ?string $sampleGroup = null): string
+function mp4File(int $samples = 10, int $delta = 1001, ?array $sync = [1], array|string|null $offsets = null, ?array $edits = null, int $videoTracks = 1, bool $fragmented = false, bool $moovFirst = true, ?string $sampleGroup = null): string
 {
     $table = fn (string $type, array $values, string $format = 'N'): string => mp4Box($type, pack('NN', 0, count($values)).implode('', array_map(fn ($value) => pack($format, ...(array) $value), $values)));
 
     $stbl = mp4Box('stbl', implode('', [
         mp4Box('stsd', pack('NN', 0, 0)),
         $table('stts', [[$samples, $delta]], 'NN'),
-        $offsets !== null ? $table('ctts', array_map(fn (int $offset) => [1, $offset], $offsets), 'NN') : '',
+        is_string($offsets) ? mp4Box('ctts', pack('NN', 0, intdiv(strlen($offsets), 8)).$offsets) : '',
+        is_array($offsets) ? $table('ctts', array_map(fn (int $offset) => [1, $offset], $offsets), 'NN') : '',
         $sync !== null ? $table('stss', $sync) : '',
         $sampleGroup !== null ? mp4Box('sbgp', pack('N', 0).$sampleGroup.pack('N', 0)) : '',
     ]));

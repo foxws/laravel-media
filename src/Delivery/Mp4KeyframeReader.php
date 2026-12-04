@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Foxws\Media\Delivery;
 
+use Generator;
+
 /**
  * Reads the keyframe timestamps of an MP4 or MOV file from the sample tables in its moov box,
  * without reading the media data, so indexing a large file reads a few megabytes instead of all
@@ -26,6 +28,11 @@ final class Mp4KeyframeReader
      * come from the file, so a small one can claim billions.
      */
     public const int MAX_SAMPLES = 2_000_000;
+
+    /**
+     * The most table entries unpacked at once, so a large table never sits in memory as an array.
+     */
+    protected const int ENTRIES_PER_READ = 8192;
 
     /**
      * The most child boxes read from one box; real files have a few dozen.
@@ -201,7 +208,7 @@ final class Mp4KeyframeReader
 
         // With an edit list, ffmpeg moves the timestamps so the first sample presented in the
         // edit starts at zero. Without one, it keeps them as they are.
-        $offset = $editStart === self::NO_EDIT_LIST ? 0 : min(array_filter($times, fn (int $time): bool => $time >= $editStart) ?: [$editStart]);
+        $offset = $editStart === self::NO_EDIT_LIST ? 0 : self::firstPresentedAt($times, $editStart);
 
         $keyframes = [];
 
@@ -264,8 +271,28 @@ final class Mp4KeyframeReader
     }
 
     /**
+     * The earliest presentation time at or after the start of the edit, or the start itself when
+     * no sample is presented in the edit.
+     *
+     * @param  list<int>  $times
+     */
+    protected static function firstPresentedAt(array $times, int $editStart): int
+    {
+        $first = null;
+
+        foreach ($times as $time) {
+            if ($time >= $editStart && ($first === null || $time < $first)) {
+                $first = $time;
+            }
+        }
+
+        return $first ?? $editStart;
+    }
+
+    /**
      * Each sample's presentation time in the media timescale: its decode time from stts plus its
-     * composition offset from ctts.
+     * composition offset from ctts. Both tables are read entry by entry in one pass into one list,
+     * since a long video has a ctts entry for nearly every sample.
      *
      * @param  array{0: int, 1: int}  $stts
      * @param  array{0: int, 1: int}|null  $ctts
@@ -273,41 +300,43 @@ final class Mp4KeyframeReader
      */
     protected static function presentationTimes(string $moov, array $stts, ?array $ctts): ?array
     {
-        $composition = $ctts !== null ? self::entries($moov, $ctts) : [];
-        $decoding = self::entries($moov, $stts);
+        $decoding = self::entryCount($moov, $stts);
+        $composition = $ctts !== null ? self::entryCount($moov, $ctts) : 0;
 
-        if ($composition === null || $decoding === null) {
+        if ($decoding === null || $composition === null) {
             return null;
         }
 
-        foreach ([$composition, $decoding] as $table) {
-            if (array_sum(array_column($table, 0)) > self::MAX_SAMPLES) {
-                return null;
-            }
-        }
-
-        $offsets = [];
-
-        foreach ($composition as [$count, $offset]) {
-            $offset = $offset >= 0x80000000 ? $offset - 0x100000000 : $offset;
-
-            for ($i = 0; $i < $count; $i++) {
-                $offsets[] = $offset;
-            }
-        }
-
+        $offsets = self::entries($moov, $ctts ?? $stts, $composition);
+        $remaining = 0;
+        $offset = 0;
         $times = [];
         $time = 0;
 
-        foreach ($decoding as [$count, $delta]) {
+        foreach (self::entries($moov, $stts, $decoding) as [$count, $delta]) {
+            if (count($times) + $count > self::MAX_SAMPLES) {
+                return null;
+            }
+
             for ($i = 0; $i < $count; $i++) {
-                $times[] = $time + ($offsets[count($times)] ?? 0);
+                while ($remaining === 0 && $offsets->valid()) {
+                    [$remaining, $offset] = $offsets->current();
+                    $offset = $offset >= 0x80000000 ? $offset - 0x100000000 : $offset;
+                    $offsets->next();
+                }
+
+                $times[] = $time + ($remaining > 0 ? $offset : 0);
+                $remaining = max($remaining - 1, 0);
                 $time += $delta;
             }
         }
 
         // Composition offsets for samples that don't exist mean the tables don't agree.
-        return count($offsets) <= count($times) ? $times : null;
+        for (; $offsets->valid(); $offsets->next()) {
+            $remaining += $offsets->current()[0];
+        }
+
+        return $remaining === 0 ? $times : null;
     }
 
     /**
@@ -327,37 +356,53 @@ final class Mp4KeyframeReader
             return [];
         }
 
-        /** @var array<int, int> $samples */
-        $samples = unpack("N{$length}", $moov, $start + 8);
+        $samples = [];
 
-        return array_values($samples);
+        for ($read = 0; $read < $length; $read += self::ENTRIES_PER_READ) {
+            $chunk = min(self::ENTRIES_PER_READ, $length - $read);
+
+            /** @var array<int, int> $values */
+            $values = unpack("N{$chunk}", $moov, $start + 8 + $read * 4);
+
+            array_push($samples, ...$values);
+        }
+
+        return $samples;
     }
 
     /**
-     * The (count, value) pairs of an stts or ctts table, or null when there are too many to read.
+     * The number of entries in an stts or ctts table, or null when there are too many to read.
      *
      * @param  array{0: int, 1: int}  $box
-     * @return list<array{0: int, 1: int}>|null
      */
-    protected static function entries(string $moov, array $box): ?array
+    protected static function entryCount(string $moov, array $box): ?int
     {
         [$start, $end] = $box;
         /** @var array{1: int} $count */
         $count = unpack('N', $moov, $start + 4);
         $length = min($count[1], intdiv($end - $start - 8, 8));
 
-        if ($length <= 0) {
-            return [];
+        return $length <= self::MAX_SAMPLES ? max($length, 0) : null;
+    }
+
+    /**
+     * The (count, value) pairs of an stts or ctts table, unpacked a chunk at a time.
+     *
+     * @param  array{0: int, 1: int}  $box
+     * @return Generator<int, array{0: int, 1: int}>
+     */
+    protected static function entries(string $moov, array $box, int $length): Generator
+    {
+        for ($read = 0; $read < $length; $read += self::ENTRIES_PER_READ) {
+            $chunk = min(self::ENTRIES_PER_READ, $length - $read);
+
+            /** @var array<int, int> $values */
+            $values = unpack('N'.($chunk * 2), $moov, $box[0] + 8 + $read * 8);
+
+            for ($i = 1; $i < $chunk * 2; $i += 2) {
+                yield [$values[$i], $values[$i + 1]];
+            }
         }
-
-        if ($length > self::MAX_SAMPLES) {
-            return null;
-        }
-
-        /** @var array<int, int> $values */
-        $values = unpack('N'.($length * 2), $moov, $start + 8);
-
-        return array_map(fn (array $pair): array => [$pair[0], $pair[1]], array_chunk(array_values($values), 2));
     }
 
     /**
