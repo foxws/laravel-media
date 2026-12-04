@@ -2,6 +2,29 @@
 
 All notable changes to `laravel-media` will be documented in this file.
 
+## 0.8.0 - 2026-12-04
+
+This release keeps keyframe indexing within PHP's memory limit for long videos, and adds a `threads` setting for ffmpeg encodes.
+
+Fixed:
+
+- Indexing a long MP4 for a direct stream could run out of memory. The reader built a PHP array for every entry of the sample tables, about 480 bytes each, so a video with around 1M frames and B-frames (roughly 4–5 hours at 60 fps) used up a 512M limit on its own. An Octane worker indexing it on first play crashed on every request, because the index was never saved. The tables are now read in chunks into one list of times, so the 2M samples the reader accepts fit in well under 128 MB. The keyframes it finds are unchanged.
+
+New:
+
+- `MEDIA_THREADS` (`media.threads`) sets `-threads` on every encode: exports, extra outputs, `ladder()`, renditions encoded on request and thumbnails. `0` lets every encoder pick its own number, and a positive number caps it, for example so queue workers leave cores free for the web server. It's empty by default, which leaves the choice to ffmpeg as before. Invalid values throw an `InvalidFormatException`.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+### What's Changed
+
+#### Other Changes
+
+* Read MP4 sample tables in chunks to keep keyframe indexing within memory by @francoism90 in https://github.com/foxws/laravel-media/pull/82
+* Add a threads setting for ffmpeg encodes by @francoism90 in https://github.com/foxws/laravel-media/pull/83
+* Ask readers to consider supporting Laravel FFmpeg and nginx-vod-module by @francoism90 in https://github.com/foxws/laravel-media/pull/84
+
+**Full Changelog**: https://github.com/foxws/laravel-media/compare/0.7.1...0.8.0
+
 ## 0.7.1 - 2026-11-26
 
 This release fixes the idle timeout from 0.7.0 for thumbnail sheets.
