@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Foxws\Media\Encoding;
 
+use Foxws\Media\Exceptions\InvalidFormatException;
+use Illuminate\Support\Facades\Config;
 use InvalidArgumentException;
 
 /**
@@ -239,9 +241,33 @@ final readonly class Format
             ...$this->videoArguments(),
             ...$this->audioArguments(),
             ...($this->withoutSubtitles ? ['-sn'] : []),
+            ...$this->threadArguments(),
             ...$this->arguments,
             ...($this->container !== null ? ['-f', $this->container] : []),
         ];
+    }
+
+    /**
+     * The configured number of encoder threads, 0 to let each encoder pick, or nothing to leave it
+     * to ffmpeg. Stream copies encode nothing, so they get none.
+     *
+     * @return list<string>
+     *
+     * @throws InvalidFormatException
+     */
+    protected function threadArguments(): array
+    {
+        $threads = Config::get('media.threads');
+
+        if ($threads === null || $threads === '' || ($this->videoCodec === VideoCodec::Copy && $this->audioCodec === AudioCodec::Copy)) {
+            return [];
+        }
+
+        if (filter_var($threads, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
+            throw InvalidFormatException::invalidThreads($threads);
+        }
+
+        return ['-threads', (string) $threads];
     }
 
     /**
