@@ -117,7 +117,7 @@ composer test
 - [francoism90](https://github.com/francoism90)
 - [All Contributors](../../contributors)
 
-This package started from ideas in [Laravel FFMpeg](https://github.com/protonemedia/laravel-ffmpeg) and [nginx-vod-module](https://github.com/kaltura/nginx-vod-module).
+This package started from ideas in [Laravel FFMpeg](https://github.com/protonemedia/laravel-ffmpeg) and [nginx-vod-module](https://github.com/kaltura/nginx-vod-module). Please consider supporting them too, for example through [Support Laravel FFmpeg](https://github.com/protonemedia/laravel-ffmpeg#sponsor-us).
 
 Used by [Stry](https://github.com/francoism90/stry), a self-hosted video streaming app.
 
