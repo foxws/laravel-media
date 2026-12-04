@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Foxws\Media\Encoding\Format;
 use Foxws\Media\Encoding\HardwareAcceleration;
+use Foxws\Media\Exceptions\InvalidFormatException;
+use Illuminate\Support\Facades\Config;
 
 it('builds the ffmpeg output arguments for h264', function () {
     expect(Format::h264(crf: 20, preset: 'slow')->toArguments())->toBe([
@@ -106,3 +108,33 @@ it('keeps the cpu encoder without hardware', function () {
     expect($format->encodesVideo())->toBeTrue()
         ->and($format->forHardware(HardwareAcceleration::None))->toBe($format);
 });
+
+it('passes the configured number of encoder threads before the extra arguments', function (int|string $threads) {
+    Config::set('media.threads', $threads);
+
+    expect(Format::h264()->toArguments())->toBe([
+        '-c:v', 'libx264', '-crf', '23', '-preset', 'medium',
+        '-c:a', 'aac',
+        '-threads', (string) $threads,
+        '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+        '-f', 'mp4',
+    ]);
+})->with([0, 4, '8']);
+
+it('leaves the threads to ffmpeg when none are configured', function (?string $threads) {
+    Config::set('media.threads', $threads);
+
+    expect(Format::h264()->toArguments())->not->toContain('-threads');
+})->with([null, '']);
+
+it('passes no threads to stream copies', function () {
+    Config::set('media.threads', 4);
+
+    expect(Format::copy('mp4')->toArguments())->not->toContain('-threads');
+});
+
+it('rejects a number of threads that is not 0 or positive', function (int|string $threads) {
+    Config::set('media.threads', $threads);
+
+    Format::h264()->toArguments();
+})->with([-1, 'auto', '1.5'])->throws(InvalidFormatException::class, 'The media.threads setting must be 0 or a positive number of threads');

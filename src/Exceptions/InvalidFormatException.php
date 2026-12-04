@@ -31,4 +31,12 @@ class InvalidFormatException extends InvalidArgumentException
     {
         return new self('Two-pass encoding needs a target bitrate. Call bitrate() on the format.');
     }
+
+    public static function invalidThreads(mixed $threads): self
+    {
+        return new self(sprintf(
+            'The media.threads setting must be 0 or a positive number of threads, not [%s].',
+            is_scalar($threads) ? $threads : get_debug_type($threads),
+        ));
+    }
 }
