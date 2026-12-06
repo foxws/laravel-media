@@ -520,6 +520,7 @@ $media->ffmpeg()
 - **Video filters:**
   - `Scale::to($width, $height)` (a missing side keeps the aspect ratio)
   - `Scale::fit()` (letterbox to an exact size) and `Scale::fill()` (crop to an exact size)
+  - `Scale::fitOnBlur($width, $height, zoom: 0, brightness: 0.5)` (an exact size on a blurred, darkened copy of the picture instead of bars; zoom 0 shows the whole picture, 100 fills the frame). Use it instead of a hand-written `split`/`boxblur`/`overlay` graph in `Custom::video()`
   - `new Crop(...)`, `new Pad(...)`, `Rotate::clockwise()`/`counterClockwise()`/`upsideDown()`/`flipHorizontally()`/`flipVertically()`
   - `new Fps(30)`, `Fade::in()`/`out()`
 - **Audio filters:** `Fade::audioIn()`/`audioOut()`, `Volume::times(0.5)`/`decibels(-6)`, `new Loudnorm(-16, -1.5, 11)`. `Loudnorm` resamples to 48 kHz afterwards (`sampleRate:`, null keeps loudnorm's 192 kHz in dynamic mode).
