@@ -78,6 +78,20 @@ it('makes a silent reel when a file has no audio', function () {
         ->and(array_slice($arguments, array_search('-filter_complex', $arguments, true) + 2, 3))->toBe(['-map', '[v]', '-an']);
 });
 
+it('leaves out the audio when the format does, even when every file has some', function () {
+    fakeProbes(['video.mp4' => videoProbe()]);
+    Storage::fake('videos');
+
+    $arguments = Media::fromDisk('videos')->open('video.mp4')->ffmpeg()
+        ->clips([Clip::make(0, 2), Clip::make(5, 7)])
+        ->inFormat(Format::h264()->withoutAudio())
+        ->arguments('reel.mp4');
+
+    expect($arguments[array_search('-filter_complex', $arguments, true) + 1])
+        ->not->toContain('[a0]')->toEndWith('[v0][v1]concat=n=2:v=1:a=0[v]')
+        ->and($arguments)->not->toContain('[a]');
+});
+
 it('does not combine clips with options that need the original inputs', function (Closure $configure, string $conflict) {
     fakeProbes(['video.mp4' => videoProbe()]);
     Storage::fake('videos');

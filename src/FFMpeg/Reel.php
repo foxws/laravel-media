@@ -54,13 +54,14 @@ final readonly class Reel
     /**
      * The filter graph and maps, with the given filters applied to the joined result.
      * With a tone map, clips from HDR files are converted to SDR before they're joined.
+     * Without audio, it's left out even when every file has some.
      *
      * @param  list<Filter>  $filters
      * @return list<string>
      */
-    public function arguments(array $filters, ?Tonemap $toneMap = null): array
+    public function arguments(array $filters, ?Tonemap $toneMap = null, bool $withoutAudio = false): array
     {
-        $withAudio = $this->hasAudio();
+        $withAudio = ! $withoutAudio && $this->hasAudio();
         $normalize = $this->normalizeFilter();
 
         $graph = [];

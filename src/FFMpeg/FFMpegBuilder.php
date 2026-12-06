@@ -413,7 +413,7 @@ class FFMpegBuilder
         if ($reel !== null) {
             $this->ensureReelIsAlone();
 
-            return $reel->arguments([...$this->filters, ...$uploads], $this->toneMap);
+            return $reel->arguments([...$this->filters, ...$uploads], $this->toneMap, $this->format->withoutAudio ?? false);
         }
 
         $filters = $this->sourceFilters();
