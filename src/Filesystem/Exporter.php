@@ -16,6 +16,7 @@ use GuzzleHttp\Promise\EachPromise;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Config;
+use League\Flysystem\UnableToCreateDirectory;
 use League\MimeTypeDetection\ExtensionMimeTypeDetector;
 use RuntimeException;
 use Symfony\Component\Finder\SplFileInfo;
@@ -216,11 +217,7 @@ class Exporter
 
         foreach ($operations as $operation) {
             try {
-                $directory = dirname($operation->targetPath);
-
-                if ($directory !== '.') {
-                    $disk->makeDirectory($directory);
-                }
+                $this->makeDirectory($disk, dirname($operation->targetPath));
 
                 if (! @rename($operation->absolutePath, $disk->path($operation->targetPath))) {
                     $this->writeFile($operation, $disk, $visibility);
@@ -260,6 +257,10 @@ class Exporter
 
     protected function writeFile(FileOperation $operation, Disk $disk, ?string $visibility): void
     {
+        if ($disk->isLocal()) {
+            $this->makeDirectory($disk, dirname($operation->targetPath));
+        }
+
         $stream = @fopen($operation->absolutePath, 'rb');
 
         if ($stream === false) {
@@ -273,6 +274,45 @@ class Exporter
         } finally {
             if (is_resource($stream)) {
                 fclose($stream);
+            }
+        }
+    }
+
+    /**
+     * Create a directory on a local disk, retrying when another process creates part of it at the same time.
+     *
+     * A recursive mkdir() gives up with "File exists" when another worker creates one of the parent
+     * directories first, before the directory itself exists. Each attempt gets further down the tree.
+     */
+    protected function makeDirectory(Disk $disk, string $directory): void
+    {
+        if ($directory === '.' || $directory === '') {
+            return;
+        }
+
+        $attempts = substr_count($directory, '/') + 2;
+
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                if ($disk->makeDirectory($directory)) {
+                    return;
+                }
+            } catch (UnableToCreateDirectory $exception) {
+                if ($attempt >= $attempts) {
+                    throw $exception;
+                }
+
+                continue;
+            }
+
+            clearstatcache(true, $disk->path($directory));
+
+            if (is_dir($disk->path($directory))) {
+                return;
+            }
+
+            if ($attempt >= $attempts) {
+                throw new RuntimeException("Unable to create the directory [{$directory}].");
             }
         }
     }

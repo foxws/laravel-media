@@ -5,7 +5,10 @@ declare(strict_types=1);
 use Foxws\Media\Exceptions\ExportFailedException;
 use Foxws\Media\Filesystem\Disk;
 use Foxws\Media\Filesystem\Exporter;
+use Foxws\Media\Tests\Fixtures\RacingLocalAdapter;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\Filesystem;
 
 it('uploads files to s3 under the disk root with their content type and acl', function () {
     $commands = [];
@@ -87,6 +90,18 @@ it('moves files onto a local disk instead of copying them', function () {
         ->and(file_exists("{$directory}/clip.mp4"))->toBeFalse();
     expect(Storage::disk('videos')->get('clips/clip.mp4'))->toBe('clip');
 });
+
+it('creates the directory when another worker creates part of it at the same time', function (bool $move) {
+    $root = directoryWith([]);
+    $adapter = new RacingLocalAdapter($root);
+    $disk = Disk::make(new FilesystemAdapter(new Filesystem($adapter), $adapter, ['root' => $root, 'throw' => true]));
+    $directory = directoryWith(['1.m4s' => 'segment']);
+
+    $paths = Exporter::make()->export($directory, $disk, 'segments/6/video', move: $move);
+
+    expect($paths)->toBe(['segments/6/video/1.m4s'])
+        ->and(file_get_contents("{$root}/segments/6/video/1.m4s"))->toBe('segment');
+})->with(['move' => true, 'copy' => false]);
 
 it('copies files and leaves the source in place without move', function () {
     Storage::fake('videos');
