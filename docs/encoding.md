@@ -82,9 +82,18 @@ $media->ffmpeg()
     ->save('reels/1.mp4');
 ```
 
-- **Video:** `Scale::to()`, `Scale::fit()` (letterbox), `Scale::fill()` (crop), `Crop`, `Pad`, `Rotate`, `Fps` and `Fade`.
+- **Video:** `Scale::to()`, `Scale::fit()` (letterbox), `Scale::fill()` (crop), `Scale::fitOnBlur()` (on a blurred background), `Crop`, `Pad`, `Rotate`, `Fps` and `Fade`.
 - **Audio:** `Fade::audioIn()`/`audioOut()`, `Volume::times()`/`decibels()` and `Loudnorm`.
 - **Anything else:** `Custom::video('hqdn3d')` or `Custom::audio('atempo=1.25')`.
+
+`Scale::fitOnBlur()` puts the picture on a blurred, darkened copy of itself instead of black bars, e.g. a landscape video in a vertical reel. The zoom (0-100) goes from showing the whole picture (0, like `fit()`) to filling the frame (100, like `fill()`), cropping what overflows. It needs no probe, so it works for clips of different sizes:
+
+```php
+$media->ffmpeg()
+    ->clips($clips)
+    ->addFilter(Scale::fitOnBlur(1080, 1920, zoom: 30, brightness: 0.5), new Fps(30))
+    ->save('reel.mp4');
+```
 
 ### Two-pass loudness normalization
 
