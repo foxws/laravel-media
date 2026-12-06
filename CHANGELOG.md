@@ -2,6 +2,20 @@
 
 All notable changes to `laravel-media` will be documented in this file.
 
+## 0.9.1 - 2026-12-06
+
+This release fixes segments of direct streams failing to package when several workers start on the same track at once.
+
+Fixed:
+
+- Look-ahead jobs that packaged the first segments of a track at the same time could fail with `ExportFailedException` ("Unable to create a directory at …/video. mkdir(): File exists"). A recursive `mkdir()` gives up when another worker creates one of the parent directories first, before the directory itself exists. Exports to local disks now try again, and each attempt gets further down the tree.
+
+### What's Changed
+
+* Retry creating local directories when another worker creates part of them by @francoism90 in https://github.com/foxws/laravel-media/pull/88
+
+**Full Changelog**: https://github.com/foxws/laravel-media/compare/0.9.0...0.9.1
+
 ## 0.9.0 - 2026-12-06
 
 This release adds animated previews, a blurred-background fit for reels, and an expiry per link for signed streams.
