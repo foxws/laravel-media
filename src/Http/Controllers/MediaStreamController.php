@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Foxws\Media\Http\Controllers;
 
+use Carbon\CarbonInterface;
 use Foxws\Media\Delivery\DirectStream;
 use Foxws\Media\Delivery\FragmentedMp4;
 use Foxws\Media\Delivery\Segment;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Exceptions\InvalidSignatureException;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -268,8 +270,25 @@ class MediaStreamController
         $parameters = [...Arr::except($route->originalParameters(), self::STREAM_PARAMETERS), ...$parameters];
 
         return $definition->isSigned()
-            ? URL::temporarySignedRoute($name, now()->addSeconds($definition->lifetime()), $parameters)
+            ? URL::temporarySignedRoute($name, $this->expiresAt($request, $definition), $parameters)
             : URL::route($name, $parameters);
+    }
+
+    /**
+     * When the URLs in a signed response expire: the stream's lifetime from now, or later when the
+     * request's own URL was given a longer one with MediaStream::url($name, $parameters, $expires),
+     * so playback doesn't stop before the link the player started from expires.
+     */
+    protected function expiresAt(Request $request, StreamDefinition $definition): CarbonInterface
+    {
+        $expiresAt = now()->addSeconds($definition->lifetime());
+        $requested = $request->query('expires');
+
+        if (! is_string($requested) || ! ctype_digit($requested)) {
+            return $expiresAt;
+        }
+
+        return $expiresAt->max(Date::createFromTimestamp((int) $requested));
     }
 
     protected function thumbnailUrl(Request $request, StreamDefinition $definition, DirectStream $stream, int $sheet): string

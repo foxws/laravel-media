@@ -240,3 +240,14 @@ it('queues the first segments of a track and the next ones after each fragment',
     Bus::assertDispatched(PackageSegments::class, fn (PackageSegments $job) => $job->segments === [2] && $job->track === Track::Video);
     Bus::assertDispatched(PackageSegments::class, fn (PackageSegments $job) => $job->track === Track::Audio);
 });
+
+it('keeps the urls in signed playlists valid as long as the link they came from', function () {
+    $this->freezeTime();
+    MediaStream::define('videos', fn (string $video) => Media::fromDisk('videos')->open("video-{$video}.mp4"))->signed(600);
+
+    $longLink = MediaStream::hlsUrl('videos', ['video' => 1], now()->addHours(6));
+    $shortLink = MediaStream::hlsUrl('videos', ['video' => 1], 30);
+
+    $this->get($longLink)->assertOk()->assertSee('index.m3u8?expires='.now()->addHours(6)->getTimestamp(), escape: false);
+    $this->get($shortLink)->assertOk()->assertSee('index.m3u8?expires='.now()->addMinutes(10)->getTimestamp(), escape: false);
+});

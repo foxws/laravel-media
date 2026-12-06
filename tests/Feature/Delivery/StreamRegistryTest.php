@@ -48,3 +48,26 @@ it('builds the urls of the mpeg-ts playlist and the dash manifest', function () 
         ->and(MediaStream::dashUrl('videos', ['video' => 1]))->toBe('http://localhost/videos/1/dash.mpd')
         ->and(MediaStream::chaptersUrl('videos', ['video' => 1]))->toBe('http://localhost/videos/1/chapters.vtt');
 });
+
+it('signs urls with the lifetime given for the link', function () {
+    $this->freezeTime();
+    MediaStream::define('videos', fn (string $video) => Media::open("{$video}.mp4"))->signed();
+    Route::mediaStream('videos/{video}', 'videos');
+
+    $url = MediaStream::dashUrl('videos', ['video' => 1], now()->addMinutes(5));
+
+    expect($url)->toContain('expires='.now()->addMinutes(5)->getTimestamp())
+        ->and(MediaStream::url('videos', ['video' => 1], 60))->toContain('expires='.now()->addMinute()->getTimestamp())
+        ->and(MediaStream::url('videos', ['video' => 1]))->toContain('expires='.now()->addHour()->getTimestamp());
+
+    $this->travel(6)->minutes();
+
+    expect(URL::hasValidSignature(request()->create($url)))->toBeFalse();
+});
+
+it('only lets urls of signed streams expire', function () {
+    MediaStream::define('videos', fn (string $video) => Media::open("{$video}.mp4"));
+    Route::mediaStream('videos/{video}', 'videos');
+
+    MediaStream::url('videos', ['video' => 1], 60);
+})->throws(InvalidArgumentException::class, 'Media stream [videos] is not signed');
