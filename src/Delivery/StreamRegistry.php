@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Foxws\Media\Delivery;
 
 use Closure;
+use DateInterval;
+use DateTimeInterface;
 use Foxws\Media\Opener;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\URL;
@@ -44,48 +46,52 @@ class StreamRegistry
      * signed when the stream is. Encrypted streams need hlsUrl().
      *
      * @param  array<string, mixed>  $parameters
+     * @param  DateTimeInterface|DateInterval|int|null  $expires  When a signed URL expires (seconds from now as int); null for the stream's lifetime.
      *
      * @throws InvalidArgumentException
      */
-    public function url(string $name, array $parameters = []): string
+    public function url(string $name, array $parameters = [], DateTimeInterface|DateInterval|int|null $expires = null): string
     {
-        return $this->routeUrl($name, 'cmaf', $parameters);
+        return $this->routeUrl($name, 'cmaf', $parameters, $expires);
     }
 
     /**
      * The URL of a stream's HLS playlist with MPEG-TS segments, signed when the stream is.
      *
      * @param  array<string, mixed>  $parameters
+     * @param  DateTimeInterface|DateInterval|int|null  $expires  When a signed URL expires (seconds from now as int); null for the stream's lifetime.
      *
      * @throws InvalidArgumentException
      */
-    public function hlsUrl(string $name, array $parameters = []): string
+    public function hlsUrl(string $name, array $parameters = [], DateTimeInterface|DateInterval|int|null $expires = null): string
     {
-        return $this->routeUrl($name, 'hls', $parameters);
+        return $this->routeUrl($name, 'hls', $parameters, $expires);
     }
 
     /**
      * The URL of a stream's DASH manifest, signed when the stream is.
      *
      * @param  array<string, mixed>  $parameters
+     * @param  DateTimeInterface|DateInterval|int|null  $expires  When a signed URL expires (seconds from now as int); null for the stream's lifetime.
      *
      * @throws InvalidArgumentException
      */
-    public function dashUrl(string $name, array $parameters = []): string
+    public function dashUrl(string $name, array $parameters = [], DateTimeInterface|DateInterval|int|null $expires = null): string
     {
-        return $this->routeUrl($name, 'dash', $parameters);
+        return $this->routeUrl($name, 'dash', $parameters, $expires);
     }
 
     /**
      * The URL of a stream's chapters as WebVTT, signed when the stream is.
      *
      * @param  array<string, mixed>  $parameters
+     * @param  DateTimeInterface|DateInterval|int|null  $expires  When a signed URL expires (seconds from now as int); null for the stream's lifetime.
      *
      * @throws InvalidArgumentException
      */
-    public function chaptersUrl(string $name, array $parameters = []): string
+    public function chaptersUrl(string $name, array $parameters = [], DateTimeInterface|DateInterval|int|null $expires = null): string
     {
-        return $this->routeUrl($name, 'chapters', $parameters);
+        return $this->routeUrl($name, 'chapters', $parameters, $expires);
     }
 
     /**
@@ -93,13 +99,17 @@ class StreamRegistry
      *
      * @throws InvalidArgumentException
      */
-    protected function routeUrl(string $name, string $role, array $parameters): string
+    protected function routeUrl(string $name, string $role, array $parameters, DateTimeInterface|DateInterval|int|null $expires): string
     {
         $definition = $this->definition($name);
         $route = $this->route($name, $role);
 
+        if ($expires !== null && ! $definition->isSigned()) {
+            throw new InvalidArgumentException("Media stream [{$name}] is not signed, so its URLs can't expire. Call signed() on its definition.");
+        }
+
         return $definition->isSigned()
-            ? URL::temporarySignedRoute($route, now()->addSeconds($definition->lifetime()), $parameters)
+            ? URL::temporarySignedRoute($route, $expires ?? now()->addSeconds($definition->lifetime()), $parameters)
             : URL::route($route, $parameters);
     }
 

@@ -45,6 +45,14 @@ MediaStream::hlsUrl('videos', ['video' => $video]);       // HLS with MPEG-TS
 MediaStream::chaptersUrl('videos', ['video' => $video]);  // chapters as WebVTT
 ```
 
+For signed streams, every URL method takes an optional expiry as a third argument: a date, a `DateInterval` or seconds from now. Without it, the link lasts the stream's lifetime.
+
+```php
+MediaStream::url('videos', ['video' => $video], now()->addMinutes(5));
+```
+
+The URLs inside the playlists stay valid for the stream's lifetime from each request, or until the link expires when that's later. So a short link only limits when playback can start, and a long link keeps the whole session playable.
+
 Prefer `url()` and `dashUrl()`: one set of cached segments serves both, and every modern player plays fragmented MP4 natively. MPEG-TS is for rotating encryption keys and old devices. Shaka Player needs mux.js for it.
 
 | Codecs | CMAF and DASH | MPEG-TS |

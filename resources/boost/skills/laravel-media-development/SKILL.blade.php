@@ -107,7 +107,7 @@ MediaStream::chaptersUrl('videos', ['video' => $video]);   // the chapters as We
 
 - **Resolvers:** parameters typed as a model (any `UrlRoutable`) are bound like implicit route model binding (404 when missing, with the route's binding fields and `scopeBindings()`); other parameters are injected by the container. Return an `Opener` or a configured `DirectStream`. Authorize inside the resolver or with route middleware.
 - **Routes:** `Route::mediaStream($uri, $name)` names its routes `media.{name}.cmaf`, `.hls`, `.dash`, `.playlist`, `.segment`, `.key`, `.license`, `.track-playlist`, `.init`, `.fragment` and `.chapters` (tracks are `video`, `audio`, `audio-{n}` and `iframes`), and works inside `Route::name()`/`prefix()` groups. Playlists link to each other with absolute URLs, and are sent with `private, no-cache`.
-- **Signed streams:** `signed($lifetime)` rejects requests without a valid signature (403) and signs every playlist, segment and key URL for `$lifetime` seconds (default `media.delivery.url_lifetime`).
+- **Signed streams:** `signed($lifetime)` rejects requests without a valid signature (403) and signs every playlist, segment and key URL for `$lifetime` seconds (default `media.delivery.url_lifetime`). Every URL method takes an optional expiry for one link, e.g. `MediaStream::url('videos', ['video' => $video], now()->addMinutes(5))`; the URLs in its playlists last until that link expires or the stream's lifetime from each request, whichever is later. Passing an expiry for an unsigned stream throws.
 
 For full control, call the stream yourself from your own routes:
 
