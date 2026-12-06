@@ -2,6 +2,32 @@
 
 All notable changes to `laravel-media` will be documented in this file.
 
+## 0.9.0 - 2026-12-06
+
+This release adds animated previews, a blurred-background fit for reels, and an expiry per link for signed streams.
+
+New:
+
+- `$opener->preview()` joins short moments of a video into a small, silent, looping animated WebP, or a GIF with `Format::gif()`, for example to play when someone hovers over a thumbnail. By default it takes 6 evenly spaced 1-second moments at 480 wide and 12 fps. You can also pass a list of `Clip` or `Scene` instead. It returns the usual ffmpeg builder, so `toDisk()`, `onProgress()` and `timeout()` work as usual.
+- `Format::webp()` and `Format::gif()` write looping animations without audio.
+- `Scale::fitOnBlur($width, $height, zoom:, brightness:)` puts the picture on a blurred, darkened copy of itself instead of black bars, for example a landscape video in a vertical reel. The zoom goes from showing the whole picture (0) to filling the frame (100). It needs no probe, so it works for clips of different sizes.
+- `MediaStream::url()`, `hlsUrl()`, `dashUrl()` and `chaptersUrl()` take an optional expiry for signed streams: a date, a `DateInterval` or seconds. The URLs inside the playlists stay valid until that link expires or for the stream's lifetime, whichever is later, so a long link keeps the whole session playable.
+
+Fixed:
+
+- `clips()` with a format `withoutAudio()` failed in ffmpeg ("Automatic encoder selection failed") when the files had audio. The reel is now silent instead.
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+### What's Changed
+
+#### Other Changes
+
+* Let stream URLs expire per link by @francoism90 in https://github.com/foxws/laravel-media/pull/85
+* Add Scale::fitOnBlur() for pictures on a blurred background by @francoism90 in https://github.com/foxws/laravel-media/pull/86
+* Add animated WebP and GIF previews by @francoism90 in https://github.com/foxws/laravel-media/pull/87
+
+**Full Changelog**: https://github.com/foxws/laravel-media/compare/0.8.0...0.9.0
+
 ## 0.8.0 - 2026-12-04
 
 This release keeps keyframe indexing within PHP's memory limit for long videos, and adds a `threads` setting for ffmpeg encodes.
