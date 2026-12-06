@@ -12,4 +12,6 @@ enum VideoCodec: string
     case Av1 = 'libsvtav1';
     case Vp9 = 'libvpx-vp9';
     case WebP = 'libwebp';
+    case AnimatedWebP = 'libwebp_anim';
+    case Gif = 'gif';
 }

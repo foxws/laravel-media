@@ -138,3 +138,9 @@ it('rejects a number of threads that is not 0 or positive', function (int|string
 
     Format::h264()->toArguments();
 })->with([-1, 'auto', '1.5'])->throws(InvalidFormatException::class, 'The media.threads setting must be 0 or a positive number of threads');
+
+it('writes looping animations without audio', function () {
+    expect(Format::webp()->toArguments())->toBe(['-c:v', 'libwebp_anim', '-an', '-quality', '75', '-loop', '0', '-f', 'webp'])
+        ->and(Format::webp(quality: 60)->toArguments())->toContain('60')
+        ->and(Format::gif()->toArguments())->toBe(['-c:v', 'gif', '-an', '-loop', '0', '-f', 'gif']);
+});

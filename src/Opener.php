@@ -10,10 +10,13 @@ use Foxws\Media\Delivery\KeyframeIndex;
 use Foxws\Media\Delivery\KeyframeIndexer;
 use Foxws\Media\Delivery\Playability;
 use Foxws\Media\Delivery\Segment;
+use Foxws\Media\Encoding\Format;
 use Foxws\Media\Encoding\HardwareAcceleration;
 use Foxws\Media\Encoding\Ladder;
+use Foxws\Media\Encoding\VideoCodec;
 use Foxws\Media\Exceptions\InvalidMediaException;
 use Foxws\Media\Exceptions\MediaNotFoundException;
+use Foxws\Media\FFMpeg\Clip;
 use Foxws\Media\FFMpeg\FFMpegBuilder;
 use Foxws\Media\FFMpeg\LoudnessMeter;
 use Foxws\Media\FFMpeg\Output;
@@ -23,7 +26,9 @@ use Foxws\Media\FFMpeg\Thumbnails;
 use Foxws\Media\Filesystem\Disk;
 use Foxws\Media\Filesystem\Media;
 use Foxws\Media\Filesystem\TemporaryDirectories;
+use Foxws\Media\Filters\Custom;
 use Foxws\Media\Filters\LoudnessMeasurement;
+use Foxws\Media\Filters\Scale;
 use Foxws\Media\Http\DynamicDASHManifest;
 use Foxws\Media\Http\DynamicHLSPlaylist;
 use Foxws\Media\Packaging\PackagingBuilder;
@@ -31,6 +36,7 @@ use Foxws\Media\Probe\Probe;
 use Foxws\Media\Probe\Prober;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Traits\Macroable;
+use InvalidArgumentException;
 
 /**
  * One or more opened media files on a disk. Packages add their own tools with macros, e.g.
@@ -354,6 +360,70 @@ class Opener
     public function dashManifest(): DynamicDASHManifest
     {
         return new DynamicDASHManifest($this->disk)->open($this->mediaFor()->path());
+    }
+
+    /**
+     * A short, silent, looping preview of the (first) opened video, e.g. to play when hovering its
+     * thumbnail: evenly spaced moments, or the given clips or scenes, joined into an animated WebP,
+     * or a GIF with Format::gif(). Save it like any export: preview()->toDisk('previews')->save('1.webp').
+     *
+     * @param  int|list<Clip|Scene>  $clips  How many evenly spaced moments, or the clips or scenes to show.
+     * @param  float  $duration  Seconds of each moment, and the most of each scene.
+     *
+     * @throws InvalidArgumentException
+     * @throws InvalidMediaException
+     */
+    public function preview(int|array $clips = 6, float $duration = 1.0, int $width = 480, float $fps = 12, ?Format $format = null): FFMpegBuilder
+    {
+        if ($duration <= 0 || $width < 2 || $fps <= 0) {
+            throw new InvalidArgumentException('A preview needs a positive duration, width and frame rate.');
+        }
+
+        $format ??= Format::webp();
+
+        $cuts = is_int($clips)
+            ? $this->previewMoments($clips, $duration)
+            : array_map(fn (Clip|Scene $clip): Clip => $clip instanceof Scene ? $clip->toClip($duration) : $clip, $clips);
+
+        return $this->ffmpeg()
+            ->clips($cuts, fps: $fps)
+            ->addFilter(Scale::to($width))
+            ->when($format->videoCodec === VideoCodec::Gif, fn (FFMpegBuilder $builder): FFMpegBuilder => $builder->addFilter(Custom::video(
+                'split[palette_input][palette_frames];[palette_input]palettegen=stats_mode=diff[palette];[palette_frames][palette]paletteuse=dither=bayer:bayer_scale=5',
+            )))
+            ->inFormat($format);
+    }
+
+    /**
+     * Evenly spaced clips of the (first) opened video, each in the middle of an equal part of it,
+     * fewer when the video is too short for them all.
+     *
+     * @return list<Clip>
+     *
+     * @throws InvalidArgumentException
+     * @throws InvalidMediaException
+     */
+    protected function previewMoments(int $count, float $duration): array
+    {
+        if ($count < 1) {
+            throw new InvalidArgumentException("A preview needs at least one moment, not [{$count}].");
+        }
+
+        $length = $this->probe()->duration();
+
+        if ($length <= 0) {
+            throw InvalidMediaException::unknownDuration($this->mediaFor()->path());
+        }
+
+        $duration = min($duration, $length);
+        $count = max(1, min($count, (int) floor($length / $duration)));
+        $part = $length / $count;
+
+        return array_map(function (int $index) use ($part, $duration, $length): Clip {
+            $from = min(max(0.0, $part * ($index + 0.5) - $duration / 2), $length - $duration);
+
+            return Clip::make(round($from, 3), round($from + $duration, 3));
+        }, range(0, $count - 1));
     }
 
     /**

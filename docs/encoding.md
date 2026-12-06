@@ -33,7 +33,7 @@ $result->paths();   // every written path
 
 ## Formats
 
-Presets: `Format::copy()`, `h264()`, `hevc()`, `av1()`, `vp9()`, the audio-only `aac()`, `mp3()`, `opus()` and `flac()`, plus `webVtt()` and `jpeg()`. Formats are immutable, so every method returns a changed copy:
+Presets: `Format::copy()`, `h264()`, `hevc()`, `av1()`, `vp9()`, the audio-only `aac()`, `mp3()`, `opus()` and `flac()`, plus `webVtt()`, `jpeg()` and the looping animations `webp()` and `gif()`. Formats are immutable, so every method returns a changed copy:
 
 ```php
 Format::h264()->crf(20)->preset('slow');                 // constant quality
@@ -213,6 +213,26 @@ $media->ffmpeg()
 - `clips()` re-encodes, with frame-accurate cuts, and can take clips from any opened file. Add `hardware()` to encode the reel [on the GPU](#on-the-gpu).
 - `concat()` joins whole files without re-encoding when they share codecs and dimensions.
 - `Scene::toArray()` and `Scene::fromArray()` store scenes in a JSON column, since detection decodes the whole video.
+- With a format `withoutAudio()`, the reel is silent even when every file has audio.
+
+## Animated previews
+
+`preview()` joins short moments of the (first) opened video into a small, silent, looping animation, e.g. to play when someone hovers over a thumbnail:
+
+```php
+$media = Media::fromDisk('s3')->open('videos/movie.mp4');
+
+$media->preview()->toDisk('previews')->save('1.webp');   // 6 moments of 1 second, 480 wide, 12 fps
+
+$media->preview(4, duration: 1.5, width: 320, fps: 10, format: Format::gif())->save('1.gif');
+
+$media->preview($media->scenes(), duration: 1)->save('1.webp');   // or a list of Clip
+```
+
+- A number spreads that many moments evenly over the video, each in the middle of an equal part. A short video gets fewer moments, and one shorter than a moment is shown whole.
+- A list of `Clip` or `Scene` shows those. Scenes are cut to `duration`.
+- It's an ordinary ffmpeg builder made with `clips()`, so `toneMap()`, `onProgress()`, `timeout()` and `withContext()` work as usual.
+- `Format::webp()` (the default) writes an animated WebP, which is much smaller than a GIF at the same quality and plays in every current browser. `Format::gif()` gets its own palette for the best colours.
 
 ## Thumbnail sprites
 

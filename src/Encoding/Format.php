@@ -110,6 +110,22 @@ final readonly class Format
     }
 
     /**
+     * A looping animated WebP without audio, such as a preview (quality 0-100, higher is better).
+     */
+    public static function webp(int $quality = 75): self
+    {
+        return new self('webp', VideoCodec::AnimatedWebP, arguments: ['-quality', (string) $quality, '-loop', '0'], withoutAudio: true);
+    }
+
+    /**
+     * A looping GIF without audio. Opener::preview() adds a palette for the best colours.
+     */
+    public static function gif(): self
+    {
+        return new self('gif', VideoCodec::Gif, arguments: ['-loop', '0'], withoutAudio: true);
+    }
+
+    /**
      * Constant quality: lower is better quality and larger files.
      */
     public function crf(int $crf): self

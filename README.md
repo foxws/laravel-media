@@ -8,7 +8,7 @@ Probe, encode, package and stream audio and video in Laravel with ffprobe and ff
 
 - **Probe** files into typed streams, chapters and formats, and validate uploads by what they really contain.
 - **Encode** with presets, filters, watermarks, HDR to SDR tone mapping, several outputs in one run, and rendition ladders with optional GPU encoding.
-- **Process** clips, frames, subtitles, scene detection, reels and seek-preview thumbnail sprites.
+- **Process** clips, frames, subtitles, scene detection, reels, animated previews and seek-preview thumbnail sprites.
 - **Stream** HLS (CMAF or MPEG-TS) and DASH straight from the stored files, cutting segments on request like nginx-vod-module, with per-request encryption, subtitles, thumbnails, chapters, trick play and multiple audio languages.
 - **Package** renditions into static HLS and DASH with ClearKey encryption, and serve private manifests with signed URLs.
 - **Export** to local or S3 disks with concurrent multipart uploads, and follow progress, events and retryable failures from queued jobs.
