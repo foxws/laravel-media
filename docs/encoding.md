@@ -41,10 +41,11 @@ Format::h264()->bitrate(2500, max: 3000, buffer: 6000);    // kbit/s
 Format::h264()->bitrate(2500)->twoPass();                  // libx264 or libvpx-vp9
 Format::vp9(crf: 31)->bitrate(1800);                        // constrained quality
 Format::h264()->audioBitrate(128)->audioChannels(2)->sampleRate(48000);
+Format::hevc()->pixelFormat(PixelFormat::Yuv420p10le);     // 10-bit; or a string such as 'yuv444p'
 Format::h264()->withoutAudio();                             // also withoutVideo(), withoutSubtitles()
 ```
 
-Invalid combinations, like two passes without a bitrate, throw `InvalidFormatException` before ffmpeg runs. `withArguments([...])` appends raw output options.
+Invalid combinations, like two passes without a bitrate, and image qualities out of range (`jpeg()` 1-31, `webp()` 0-100) throw `InvalidFormatException` before ffmpeg runs. `withArguments([...])` appends raw output options. Set the pixel format with `pixelFormat()` rather than a raw `-pix_fmt`: `h264()` uses `yuv420p`, and setting it again replaces that one.
 
 ### On the GPU
 
@@ -62,6 +63,7 @@ $media->ffmpeg()
 
 - Decoding and filters stay on the CPU, so every source, filter, watermark and reel works. The frames are uploaded to the GPU at the end of the video chain.
 - The CRF becomes constant QP with VAAPI, CQ with NVENC and global quality with Quick Sync, unless a bitrate is set. The preset is left to the encoder.
+- The pixel format is replaced, also a `-pix_fmt` passed to `withArguments()`: NVENC gets `yuv420p`, and VAAPI and Quick Sync keep the frames they get on the GPU.
 - When the GPU can't be opened, the video is encoded on the CPU with the format as it is. Formats that copy or leave out the video never use it, and two passes can't be combined with it.
 
 ## Filters

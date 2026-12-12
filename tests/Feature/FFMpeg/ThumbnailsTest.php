@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Foxws\Media\Events\ExportCompleted;
+use Foxws\Media\Exceptions\InvalidFormatException;
 use Foxws\Media\Exceptions\InvalidMediaException;
 use Foxws\Media\Executables\Executable;
 use Foxws\Media\Facades\Media;
@@ -184,6 +185,8 @@ it('rejects unsupported sheet formats and intervals', function () {
     $thumbnails = Media::fromDisk('videos')->open('video.mp4')->thumbnails();
 
     expect(fn () => $thumbnails->format('png'))->toThrow(InvalidArgumentException::class, 'jpg or webp, not [png]')
+        ->and(fn () => $thumbnails->format('jpg', quality: 75))->toThrow(InvalidFormatException::class, 'JPEG quality must be between 1 and 31, not [75]')
+        ->and(fn () => $thumbnails->format('webp', quality: 101))->toThrow(InvalidFormatException::class, 'WebP quality must be between 0 and 100, not [101]')
         ->and(fn () => $thumbnails->every(0))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $thumbnails->count(0))->toThrow(InvalidArgumentException::class);
 });

@@ -10,6 +10,7 @@ use Foxws\Media\Concerns\HasSaveCallbacks;
 use Foxws\Media\Concerns\ReportsProgress;
 use Foxws\Media\Encoding\Format;
 use Foxws\Media\Encoding\VideoCodec;
+use Foxws\Media\Exceptions\InvalidFormatException;
 use Foxws\Media\Exceptions\InvalidMediaException;
 use Foxws\Media\Filesystem\Disk;
 use Foxws\Media\Filters\Custom;
@@ -150,12 +151,20 @@ class Thumbnails
     }
 
     /**
-     * Write JPEG (quality 2-31, lower is better) or WebP (quality 0-100, higher is better) sheets.
+     * Write JPEG (quality 1-31, lower is better) or WebP (quality 0-100, higher is better) sheets.
+     *
+     * @throws InvalidArgumentException
      */
     public function format(string $extension, ?int $quality = null): static
     {
         if (! in_array($extension, ['jpg', 'webp'], true)) {
             throw new InvalidArgumentException("Thumbnail sheets can be jpg or webp, not [{$extension}].");
+        }
+
+        [$name, $min, $max] = $extension === 'jpg' ? ['JPEG', 1, 31] : ['WebP', 0, 100];
+
+        if ($quality !== null && ($quality < $min || $quality > $max)) {
+            throw InvalidFormatException::invalidQuality($name, $quality, $min, $max);
         }
 
         $this->extension = $extension;

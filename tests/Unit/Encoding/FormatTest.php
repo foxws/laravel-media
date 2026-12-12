@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Foxws\Media\Encoding\Format;
 use Foxws\Media\Encoding\HardwareAcceleration;
+use Foxws\Media\Encoding\PixelFormat;
 use Foxws\Media\Exceptions\InvalidFormatException;
 use Illuminate\Support\Facades\Config;
 
@@ -49,7 +50,7 @@ it('writes audio only files', function (Format $format, array $arguments) {
 ]);
 
 it('drops video, audio or subtitle streams', function () {
-    expect(Format::h264()->withoutVideo()->toArguments())->toBe(['-vn', '-c:a', 'aac', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4'])
+    expect(Format::h264()->withoutVideo()->toArguments())->toBe(['-vn', '-c:a', 'aac', '-movflags', '+faststart', '-f', 'mp4'])
         ->and(Format::h264()->withoutAudio()->toArguments())->toBe(['-c:v', 'libx264', '-crf', '23', '-preset', 'medium', '-an', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4'])
         ->and(Format::copy('mp4')->withoutSubtitles()->toArguments())->toBe(['-c:v', 'copy', '-c:a', 'copy', '-sn', '-f', 'mp4']);
 });
@@ -85,6 +86,31 @@ it('encodes on a gpu with the codec\'s hardware encoder and the crf as its quali
         ->toContain('hevc_nvenc', '-cq', '28', '-pix_fmt', 'yuv420p', '-tag:v', 'hvc1');
 });
 
+it('replaces the pixel format of the preset', function (PixelFormat|string $format, string $value) {
+    expect(Format::h264()->pixelFormat($format)->toArguments())->toBe([
+        '-c:v', 'libx264', '-crf', '23', '-preset', 'medium',
+        '-c:a', 'aac',
+        '-pix_fmt', $value, '-movflags', '+faststart',
+        '-f', 'mp4',
+    ]);
+})->with([
+    'enum' => [PixelFormat::Yuv420p10le, 'yuv420p10le'],
+    'string' => ['yuv444p', 'yuv444p'],
+]);
+
+it('replaces every pixel format with the one the gpu encoder takes', function () {
+    $format = Format::hevc()->pixelFormat(PixelFormat::Yuv420p10le)->withArguments(['-pix_fmt', 'yuv420p10le', '-g', '48']);
+
+    expect($format->forHardware(HardwareAcceleration::Nvenc)->toArguments())->toBe([
+        '-c:a', 'aac',
+        '-pix_fmt', 'yuv420p',
+        '-c:v', 'hevc_nvenc', '-rc', 'vbr', '-cq', '28', '-b:v', '0',
+        '-tag:v', 'hvc1', '-movflags', '+faststart', '-g', '48',
+        '-f', 'mp4',
+    ])
+        ->and($format->forHardware(HardwareAcceleration::Vaapi)->toArguments())->not->toContain('-pix_fmt');
+});
+
 it('keeps a bitrate on a gpu instead of constant quality', function () {
     $arguments = Format::av1()->bitrate(3000)->forHardware(HardwareAcceleration::Qsv)->toArguments();
 
@@ -108,6 +134,15 @@ it('keeps the cpu encoder without hardware', function () {
     expect($format->encodesVideo())->toBeTrue()
         ->and($format->forHardware(HardwareAcceleration::None))->toBe($format);
 });
+
+it('rejects an image quality out of range', function (Closure $format, string $message) {
+    expect($format)->toThrow(InvalidFormatException::class, $message);
+})->with([
+    'jpeg too low' => [fn () => Format::jpeg(0), 'JPEG quality must be between 1 and 31, not [0]'],
+    'jpeg too high' => [fn () => Format::jpeg(32), 'JPEG quality must be between 1 and 31, not [32]'],
+    'webp too low' => [fn () => Format::webp(-1), 'WebP quality must be between 0 and 100, not [-1]'],
+    'webp too high' => [fn () => Format::webp(101), 'WebP quality must be between 0 and 100, not [101]'],
+]);
 
 it('passes the configured number of encoder threads before the extra arguments', function (int|string $threads) {
     Config::set('media.threads', $threads);
