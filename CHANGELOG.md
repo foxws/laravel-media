@@ -2,6 +2,29 @@
 
 All notable changes to `laravel-media` will be documented in this file.
 
+## 0.10.0 - 2026-12-12
+
+This release adds a typed pixel format to formats, fixes 10-bit pixel formats breaking NVENC encodes, and checks image qualities before ffmpeg runs.
+
+New:
+
+- `Format::pixelFormat()` sets the pixel format of the encoded video, with the `PixelFormat` enum or any ffmpeg name, for example `Format::hevc()->pixelFormat(PixelFormat::Yuv420p10le)` or `'yuv444p'`. It replaces the preset's pixel format instead of passing a second `-pix_fmt`.
+
+Fixed:
+
+- `Format::forHardware()` removed only the first `-pix_fmt`. A pixel format passed to `withArguments()` stayed and came after the `yuv420p` NVENC needs, so an H.264 encode on NVENC with a 10-bit pixel format failed. Every pixel format is now replaced: NVENC gets `yuv420p`, and VAAPI and Quick Sync get none.
+- `Format::jpeg()`, `Format::webp()` and `thumbnails()->format()` passed any quality to ffmpeg, so a WebP-style `75` for a `jpg` sheet silently became about the worst JPEG quality. A quality outside 1-31 for JPEG or 0-100 for WebP now throws `InvalidFormatException`.
+- A format `withoutVideo()`, such as `Format::h264()->withoutVideo()`, no longer passes `-pix_fmt`.
+
+<!-- Release notes generated using configuration in .github/release.yml at e36c8457b8da82cc9108f84b3042d0a145dd3a00 -->
+### What's Changed
+
+#### Other Changes
+
+* Add a typed pixel format to Format and check image qualities by @francoism90 in https://github.com/foxws/laravel-media/pull/89
+
+**Full Changelog**: https://github.com/foxws/laravel-media/compare/0.9.1...0.10.0
+
 ## 0.9.1 - 2026-12-06
 
 This release fixes segments of direct streams failing to package when several workers start on the same track at once.
