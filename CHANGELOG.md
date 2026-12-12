@@ -2,6 +2,13 @@
 
 All notable changes to `laravel-media` will be documented in this file.
 
+## 1.0.0 - 2026-12-12
+
+This is the first stable release. It contains the same code as [0.10.0](https://github.com/foxws/laravel-media/releases/tag/0.10.0). From here on, breaking changes only come in major versions, so apps and packages can require `^1.0`.
+
+<!-- Release notes generated using configuration in .github/release.yml at 51ba3d63c7194feb553b4a8453098f01f9241f03 -->
+**Full Changelog**: https://github.com/foxws/laravel-media/compare/0.10.0...1.0.0
+
 ## 0.10.0 - 2026-12-12
 
 This release adds a typed pixel format to formats, fixes 10-bit pixel formats breaking NVENC encodes, and checks image qualities before ffmpeg runs.
