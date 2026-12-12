@@ -32,6 +32,11 @@ class InvalidFormatException extends InvalidArgumentException
         return new self('Two-pass encoding needs a target bitrate. Call bitrate() on the format.');
     }
 
+    public static function invalidQuality(string $format, int $quality, int $min, int $max): self
+    {
+        return new self("The {$format} quality must be between {$min} and {$max}, not [{$quality}].");
+    }
+
     public static function invalidThreads(mixed $threads): self
     {
         return new self(sprintf(

@@ -18,6 +18,7 @@ final readonly class Format
      * @param  int|null  $maxVideoBitrate  Maximum video bitrate in kbit/s.
      * @param  int|null  $bufferSize  Rate control buffer size in kbit.
      * @param  int|null  $audioBitrate  Audio bitrate in kbit/s.
+     * @param  string|null  $pixelFormat  The ffmpeg pixel format of the encoded video, e.g. "yuv420p".
      * @param  list<string>  $arguments  Extra output arguments, placed after the generated ones.
      */
     public function __construct(
@@ -32,6 +33,7 @@ final readonly class Format
         public ?int $audioBitrate = null,
         public ?int $audioChannels = null,
         public ?int $sampleRate = null,
+        public ?string $pixelFormat = null,
         public int $passes = 1,
         public bool $withoutVideo = false,
         public bool $withoutAudio = false,
@@ -49,7 +51,7 @@ final readonly class Format
 
     public static function h264(int $crf = 23, string $preset = 'medium'): self
     {
-        return new self('mp4', VideoCodec::H264, AudioCodec::Aac, crf: $crf, preset: $preset, arguments: ['-pix_fmt', 'yuv420p', '-movflags', '+faststart']);
+        return new self('mp4', VideoCodec::H264, AudioCodec::Aac, crf: $crf, preset: $preset, pixelFormat: PixelFormat::Yuv420p->value, arguments: ['-movflags', '+faststart']);
     }
 
     public static function hevc(int $crf = 28, string $preset = 'medium'): self
@@ -102,18 +104,30 @@ final readonly class Format
     }
 
     /**
-     * A single JPEG image, such as a thumbnail or storyboard.
+     * A single JPEG image, such as a thumbnail or storyboard (quality 1-31, lower is better).
+     *
+     * @throws InvalidFormatException
      */
     public static function jpeg(int $quality = 2): self
     {
+        if ($quality < 1 || $quality > 31) {
+            throw InvalidFormatException::invalidQuality('JPEG', $quality, 1, 31);
+        }
+
         return new self('image2', arguments: ['-q:v', (string) $quality], withoutAudio: true);
     }
 
     /**
      * A looping animated WebP without audio, such as a preview (quality 0-100, higher is better).
+     *
+     * @throws InvalidFormatException
      */
     public static function webp(int $quality = 75): self
     {
+        if ($quality < 0 || $quality > 100) {
+            throw InvalidFormatException::invalidQuality('WebP', $quality, 0, 100);
+        }
+
         return new self('webp', VideoCodec::AnimatedWebP, arguments: ['-quality', (string) $quality, '-loop', '0'], withoutAudio: true);
     }
 
@@ -161,6 +175,15 @@ final readonly class Format
     public function audioChannels(int $channels): self
     {
         return $this->with(['audioChannels' => $channels]);
+    }
+
+    /**
+     * The pixel format of the encoded video, replacing the preset's, e.g. PixelFormat::Yuv420p10le
+     * for 10-bit HEVC or "yuv444p". forHardware() replaces it with what the GPU encoder takes.
+     */
+    public function pixelFormat(PixelFormat|string $format): self
+    {
+        return $this->with(['pixelFormat' => $format instanceof PixelFormat ? $format->value : $format]);
     }
 
     /**
@@ -213,8 +236,9 @@ final readonly class Format
 
     /**
      * The format encoded on a GPU, with the codec's hardware encoder. The CRF becomes the encoder's
-     * constant quality unless a bitrate is set, and the preset is left to the encoder. A pixel format
-     * is replaced, as frames reach VAAPI and Quick Sync on the GPU, and NVENC takes 8-bit 4:2:0.
+     * constant quality unless a bitrate is set, and the preset is left to the encoder. Every pixel format
+     * is replaced, also one passed to withArguments(), as frames reach VAAPI and Quick Sync on the GPU,
+     * and NVENC takes 8-bit 4:2:0.
      *
      * @throws InvalidArgumentException
      */
@@ -226,22 +250,15 @@ final readonly class Format
             return $this;
         }
 
-        $arguments = $this->arguments;
-        $pixelFormat = array_search('-pix_fmt', $arguments, true);
-
-        if ($pixelFormat !== false) {
-            array_splice($arguments, $pixelFormat, 2);
-        }
-
         return $this->with([
             'videoCodec' => null,
             'crf' => null,
             'preset' => null,
+            'pixelFormat' => $hardware === HardwareAcceleration::Nvenc ? PixelFormat::Yuv420p->value : null,
             'arguments' => [
                 '-c:v', $hardware->encoder($codec),
                 ...($this->crf !== null && $this->videoBitrate === null ? $hardware->quality($this->crf) : []),
-                ...($hardware === HardwareAcceleration::Nvenc ? ['-pix_fmt', PixelFormat::Yuv420p->value] : []),
-                ...$arguments,
+                ...$this->argumentsWithout('-pix_fmt'),
             ],
         ]);
     }
@@ -258,6 +275,7 @@ final readonly class Format
             ...$this->audioArguments(),
             ...($this->withoutSubtitles ? ['-sn'] : []),
             ...$this->threadArguments(),
+            ...($this->pixelFormat !== null && ! $this->withoutVideo ? ['-pix_fmt', $this->pixelFormat] : []),
             ...$this->arguments,
             ...($this->container !== null ? ['-f', $this->container] : []),
         ];
@@ -320,6 +338,28 @@ final readonly class Format
             ...($this->audioChannels !== null ? ['-ac', (string) $this->audioChannels] : []),
             ...($this->sampleRate !== null ? ['-ar', (string) $this->sampleRate] : []),
         ];
+    }
+
+    /**
+     * The extra arguments without every occurrence of the given option and its value.
+     *
+     * @return list<string>
+     */
+    protected function argumentsWithout(string $option): array
+    {
+        $arguments = [];
+
+        for ($index = 0, $count = count($this->arguments); $index < $count; $index++) {
+            if ($this->arguments[$index] === $option) {
+                $index++;
+
+                continue;
+            }
+
+            $arguments[] = $this->arguments[$index];
+        }
+
+        return $arguments;
     }
 
     protected function kilobits(int $kbps): string
