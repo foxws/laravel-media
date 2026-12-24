@@ -2,6 +2,21 @@
 
 All notable changes to `laravel-media` will be documented in this file.
 
+## 1.0.1 - 2026-12-24
+
+- `DirectStream` is split into traits. This only moves code; the public API and behaviour stay the same.
+
+<!-- Release notes generated using configuration in .github/release.yml at 0a7bf2c37f5d82ec448954fa4475f5803c3490c5 -->
+### What's Changed
+
+#### Other Changes
+
+* Split DirectStream into traits by @francoism90 in https://github.com/foxws/laravel-media/pull/92
+* Bump stefanzweifel/changelog-updater-action from 1.13.3 to 1.13.4 by @dependabot\[bot\] in https://github.com/foxws/laravel-media/pull/91
+* Bump stefanzweifel/git-auto-commit-action from 7.2.1 to 7.3.1 by @dependabot\[bot\] in https://github.com/foxws/laravel-media/pull/90
+
+**Full Changelog**: https://github.com/foxws/laravel-media/compare/1.0.0...1.0.1
+
 ## 1.0.0 - 2026-12-12
 
 This is the first stable release. It contains the same code as [0.10.0](https://github.com/foxws/laravel-media/releases/tag/0.10.0). From here on, breaking changes only come in major versions, so apps and packages can require `^1.0`.
@@ -188,7 +203,7 @@ This release requires PHP 8.5 or newer. PHP 8.4 is no longer supported, and PHP 
 
 #### Other Changes
 
-* Bump stefanzweifel/git-auto-commit-action from 7.2.0 to 7.2.1 by @dependabot[bot] in https://github.com/foxws/laravel-media/pull/64
+* Bump stefanzweifel/git-auto-commit-action from 7.2.0 to 7.2.1 by @dependabot\[bot\] in https://github.com/foxws/laravel-media/pull/64
 * Serve direct stream segments with fewer lookups, encrypt them once and stop waiting on slow encodes by @francoism90 in https://github.com/foxws/laravel-media/pull/65
 
 **Full Changelog**: https://github.com/foxws/laravel-media/compare/0.4.2...0.5.0
@@ -227,12 +242,12 @@ This release requires PHP 8.5 or newer. PHP 8.4 is no longer supported, and PHP 
 
 #### Other Changes
 
-* Bump shivammathur/setup-php from 2.37.2 to 2.40.0 by @dependabot[bot] in https://github.com/foxws/laravel-media/pull/60
+* Bump shivammathur/setup-php from 2.37.2 to 2.40.0 by @dependabot\[bot\] in https://github.com/foxws/laravel-media/pull/60
 * Add a UHD ladder with 2160p and 1440p by @francoism90 in https://github.com/foxws/laravel-media/pull/61
 
 ### New Contributors
 
-* @dependabot[bot] made their first contribution in https://github.com/foxws/laravel-media/pull/60
+* @dependabot\[bot\] made their first contribution in https://github.com/foxws/laravel-media/pull/60
 
 **Full Changelog**: https://github.com/foxws/laravel-media/compare/0.3.8...0.3.9
 
